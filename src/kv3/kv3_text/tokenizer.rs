@@ -25,8 +25,6 @@ pub enum Token {
     Equal,
     /// `'`
     Colon,
-    /// `#[`
-    HashLeftSquare,
 
     /// `//` | `/*` .. `*/` | `<!--` ... `-->`
     Comment(String),
@@ -37,6 +35,8 @@ pub enum Token {
     Int(i64),
     /// `3.14`
     Float(f64),
+    /// `#[` `]`
+    Blob(Vec<u8>),
 
     Identifier(String),
 }
@@ -278,44 +278,30 @@ fn get_number(it: &mut Peekable<Chars>, cursor: &mut Cursor) -> Result<TokenWrap
         column: cursor.column,
     };
 
-    let mut is_int = true;
-    let mut is_hex = false; // For example 0A (Blob contains hex data)
     let mut text = String::new();
 
     while let Some(&c) = it.peek() {
-        cursor.column += 1;
-
         match c {
-            '0'..='9' | 'a'..='f' | 'A'..='F' | '+' | '-' | '.' => {
+            '0'..='9' | '+' | '-' | '.' => {
                 text.push(c);
                 it.next();
-
-                match c {
-                    'a'..='f' | 'A'..='F' => is_hex = true,
-                    '.' => is_int = false,
-                    _ => (),
-                }
+                cursor.column += 1;
             }
             _ => break,
         }
     }
 
     Ok(TokenWrapper {
-        token: if is_hex {
-            Token::Identifier(text.clone())
+        token: if text.contains('.') {
+            Token::Float(
+                text.parse::<f64>()
+                    .map_err(|_| ParserError::UnexpectedSymbol("Expected float".to_string()))?,
+            )
         } else {
-            if is_int {
-                Token::Int(
-                    text.parse::<i64>().map_err(|_| {
-                        ParserError::UnexpectedSymbol("Expected integer".to_string())
-                    })?,
-                )
-            } else {
-                Token::Float(
-                    text.parse::<f64>()
-                        .map_err(|_| ParserError::UnexpectedSymbol("Expected float".to_string()))?,
-                )
-            }
+            Token::Int(
+                text.parse::<i64>()
+                    .map_err(|_| ParserError::UnexpectedSymbol("Expected integer".to_string()))?,
+            )
         },
         text,
         line: token_cursor.line,
@@ -353,6 +339,62 @@ fn get_identifier(
     })
 }
 
+fn get_blob(it: &mut Peekable<Chars>, cursor: &mut Cursor) -> Result<TokenWrapper, ParserError> {
+    let token_cursor = Cursor {
+        line: cursor.line,
+        column: cursor.column,
+    };
+
+    let mut text = String::from("#[");
+    cursor.column += 2;
+
+    let mut data = Vec::new();
+
+    while let Some(c) = it.next() {
+        text.push(c);
+        cursor.column += 1;
+
+        match c {
+            ']' => {
+                return Ok(TokenWrapper {
+                    token: Token::Blob(data),
+                    text,
+                    line: token_cursor.line,
+                    column: token_cursor.column,
+                });
+            }
+            '0'..='9' | 'a'..='f' | 'A'..='F' => {
+                let mut str = String::with_capacity(2);
+                str.push(c);
+                if let Some(c) = it.next() {
+                    if matches!(c, '0'..='9' | 'a'..='f' | 'A'..='F') {
+                        text.push(c);
+                        cursor.column += 1;
+
+                        str.push(c);
+                        data.push(
+                            u8::from_str_radix(&str, 16)
+                                .map_err(|_| ParserError::UnexpectedSymbol(str))?,
+                        );
+                    } else {
+                        return Err(ParserError::UnexpectedSymbol(str));
+                    }
+                } else {
+                    return Err(ParserError::UnterminatedBlob);
+                }
+            }
+            ' ' | '\t' | '\r' => (),
+            '\n' => {
+                cursor.line += 1;
+                cursor.column = 1;
+            }
+            _ => (),
+        }
+    }
+
+    Err(ParserError::UnterminatedBlob)
+}
+
 pub fn tokenize(input: &str) -> Result<Vec<TokenWrapper>, ParserError> {
     let mut cursor = Cursor { line: 1, column: 1 };
 
@@ -385,13 +427,7 @@ pub fn tokenize(input: &str) -> Result<Vec<TokenWrapper>, ParserError> {
                 _ = it.next();
                 let c = it.next().ok_or(ParserError::EarlyEnd)?;
                 if c == '[' {
-                    tokens.push(TokenWrapper {
-                        token: Token::HashLeftSquare,
-                        text: "#[".to_string(),
-                        line: cursor.line,
-                        column: cursor.column,
-                    });
-                    cursor.column += 2;
+                    tokens.push(get_blob(&mut it, &mut cursor)?);
                 } else {
                     return Err(ParserError::UnexpectedSymbol(format!(
                         "Expected<'['>  Actual<'{c}'>"
@@ -454,7 +490,7 @@ mod tests {
 
     #[test]
     fn all_punctuation() -> Result<(), ParserError> {
-        let input = "[{]},=#[:";
+        let input = "[{]},=:";
         let expected = [
             Token::LeftSquare,
             Token::LeftCurly,
@@ -462,7 +498,6 @@ mod tests {
             Token::RightCurly,
             Token::Comma,
             Token::Equal,
-            Token::HashLeftSquare,
             Token::Colon,
         ];
 

@@ -122,34 +122,6 @@ fn parse_array(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserEr
     Err(ParserError::UnterminatedArray)
 }
 
-fn parse_blob(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserError> {
-    let mut result = Vec::new();
-
-    while let Some(t) = it.next() {
-        match t.token {
-            Token::RightSquare => return Ok(Object::Blob(result)),
-            Token::Int(_) | Token::Identifier(_) => {
-                result.push(
-                    u8::from_str_radix(&t.text, 16)
-                        .map_err(|_| ParserError::UnexpectedValue(format!("{}", t.text)))?,
-                );
-            }
-            Token::Comment(_) => (),
-            Token::LeftCurly
-            | Token::RightCurly
-            | Token::LeftSquare
-            | Token::Comma
-            | Token::Equal
-            | Token::Colon
-            | Token::HashLeftSquare
-            | Token::String(_)
-            | Token::Float(_) => return Err(ParserError::UnexpectedToken("".into())),
-        }
-    }
-
-    Err(ParserError::UnterminatedBlob)
-}
-
 fn parse_obj(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserError> {
     consume_comments(it);
 
@@ -158,9 +130,9 @@ fn parse_obj(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserErro
         Token::String(v) => Ok(Object::String(v.clone())),
         Token::Int(v) => Ok(Object::Int(*v)),
         Token::Float(v) => Ok(Object::Float(*v)),
+        Token::Blob(v) => Ok(Object::Blob(v.clone())),
         Token::LeftCurly => parse_map(it),
         Token::LeftSquare => parse_array(it),
-        Token::HashLeftSquare => parse_blob(it),
         Token::Identifier(id) => {
             if is_keyword(&id) {
                 match id.as_str() {
