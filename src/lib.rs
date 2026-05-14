@@ -7,26 +7,26 @@ use indexmap::IndexMap;
 use crate::kv3::{Kv3Id, KvHeader};
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum KvObject {
+pub enum Object {
     Null,
     String(String),
     Int(i64),
     Float(f64),
     Bool(bool),
-    Map(IndexMap<String, KvMapEntry>),
-    Array(Vec<KvObject>),
+    Map(IndexMap<String, MapEntry>),
+    Array(Vec<Object>),
     Bin(Vec<u8>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct KvMapEntry {
-    pub value: KvObject,
+pub struct MapEntry {
+    pub value: Object,
     pub flag: Option<String>,
 }
 
-impl KvMapEntry {
-    pub fn new(obj: KvObject) -> KvMapEntry {
-        KvMapEntry {
+impl MapEntry {
+    pub fn new(obj: Object) -> MapEntry {
+        MapEntry {
             value: obj,
             flag: None,
         }
@@ -34,12 +34,12 @@ impl KvMapEntry {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub enum KvFormat {
+pub enum Format {
     Kv3Text,
 }
 
 #[derive(thiserror::Error, Debug)]
-pub enum KvParseError {
+pub enum ParserError {
     // Tokenizer
     #[error("Early end")]
     EarlyEnd,
@@ -63,26 +63,26 @@ pub enum KvParseError {
     DuplicateKey(String),
 }
 
-pub fn parse(input: &str, format: Option<KvFormat>) -> Result<KvObject, KvParseError> {
+pub fn parse(input: &str, format: Option<Format>) -> Result<Object, ParserError> {
     let format = match format {
         Some(fmt) => fmt,
         None => todo!("Automatic format detection is not supported yet"),
     };
 
     match format {
-        KvFormat::Kv3Text => kv3::kv3_text::parser::parse(input),
+        Format::Kv3Text => kv3::kv3_text::parser::parse(input),
     }
 }
 
-impl KvObject {
+impl Object {
     pub fn serialize(
         &self,
         out: &mut impl Write,
-        serilization_format: KvFormat,
+        serilization_format: Format,
         header: Option<&KvHeader>,
     ) -> Result<(), std::io::Error> {
         match serilization_format {
-            KvFormat::Kv3Text => {
+            Format::Kv3Text => {
                 /*if !matches!(self, KvObject::Map(_)) {
                 }*/
 

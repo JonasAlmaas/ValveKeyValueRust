@@ -3,7 +3,7 @@ use std::io::Write;
 use indexmap::IndexMap;
 
 use crate::kv3::kv3_text::NEW_LINE;
-use crate::{KvMapEntry, KvObject};
+use crate::{MapEntry, Object};
 
 fn write_indent(out: &mut impl Write, indent: usize) -> Result<(), std::io::Error> {
     for _ in 0..indent {
@@ -12,24 +12,24 @@ fn write_indent(out: &mut impl Write, indent: usize) -> Result<(), std::io::Erro
     Ok(())
 }
 
-fn is_multiline(obj: &KvObject) -> bool {
+fn is_multiline(obj: &Object) -> bool {
     match obj {
-        KvObject::Null => false,
-        KvObject::String(_) => false,
-        KvObject::Int(_) => false,
-        KvObject::Float(_) => false,
-        KvObject::Bool(_) => false,
-        KvObject::Map(_) => true,
-        KvObject::Array(arr) => {
-            arr.len() > 0 && matches!(arr[0], KvObject::Array(_) | KvObject::Map(_))
+        Object::Null => false,
+        Object::String(_) => false,
+        Object::Int(_) => false,
+        Object::Float(_) => false,
+        Object::Bool(_) => false,
+        Object::Map(_) => true,
+        Object::Array(arr) => {
+            arr.len() > 0 && matches!(arr[0], Object::Array(_) | Object::Map(_))
         }
-        KvObject::Bin(_) => todo!(),
+        Object::Bin(_) => todo!(),
     }
 }
 
 fn serialize_map(
     out: &mut impl Write,
-    map: &IndexMap<String, KvMapEntry>,
+    map: &IndexMap<String, MapEntry>,
     indent: usize,
 ) -> Result<(), std::io::Error> {
     out.write_all(b"{")?;
@@ -61,10 +61,10 @@ fn serialize_map(
 
 fn serialize_array(
     out: &mut impl Write,
-    arr: &Vec<KvObject>,
+    arr: &Vec<Object>,
     indent: usize,
 ) -> Result<(), std::io::Error> {
-    let multiline = arr.len() > 0 && matches!(arr[0], KvObject::Array(_) | KvObject::Map(_));
+    let multiline = arr.len() > 0 && matches!(arr[0], Object::Array(_) | Object::Map(_));
 
     out.write_all(b"[")?;
 
@@ -107,18 +107,18 @@ fn serialize_array(
 
 pub fn serialize_object(
     out: &mut impl Write,
-    obj: &KvObject,
+    obj: &Object,
     indent: usize,
 ) -> Result<(), std::io::Error> {
     match obj {
-        KvObject::Null => out.write_all(b"null"),
-        KvObject::String(v) => out.write_fmt(format_args!("\"{v}\"")),
-        KvObject::Int(v) => out.write_all(v.to_string().as_bytes()),
-        KvObject::Float(v) => out.write_all(v.to_string().as_bytes()),
-        KvObject::Bool(v) => out.write_all(v.to_string().as_bytes()),
-        KvObject::Map(map) => serialize_map(out, map, indent),
-        KvObject::Array(arr) => serialize_array(out, arr, indent),
-        KvObject::Bin(_) => todo!(),
+        Object::Null => out.write_all(b"null"),
+        Object::String(v) => out.write_fmt(format_args!("\"{v}\"")),
+        Object::Int(v) => out.write_all(v.to_string().as_bytes()),
+        Object::Float(v) => out.write_all(v.to_string().as_bytes()),
+        Object::Bool(v) => out.write_all(v.to_string().as_bytes()),
+        Object::Map(map) => serialize_map(out, map, indent),
+        Object::Array(arr) => serialize_array(out, arr, indent),
+        Object::Bin(_) => todo!(),
     }
 }
 
@@ -130,7 +130,7 @@ mod tests {
     #[test]
     fn test_null() {
         let mut buf = Vec::new();
-        serialize_object(&mut buf, &KvObject::Null, 0).unwrap();
+        serialize_object(&mut buf, &Object::Null, 0).unwrap();
         let str = String::from_utf8(buf).unwrap();
         assert_eq!(str, "null");
     }
@@ -138,7 +138,7 @@ mod tests {
     #[test]
     fn test_string() {
         let mut buf = Vec::new();
-        serialize_object(&mut buf, &KvObject::String("test string".to_string()), 0).unwrap();
+        serialize_object(&mut buf, &Object::String("test string".to_string()), 0).unwrap();
         let str = String::from_utf8(buf).unwrap();
         assert_eq!(str, "\"test string\"");
     }
@@ -146,7 +146,7 @@ mod tests {
     #[test]
     fn test_int() {
         let mut buf = Vec::new();
-        serialize_object(&mut buf, &KvObject::Int(1234567890), 0).unwrap();
+        serialize_object(&mut buf, &Object::Int(1234567890), 0).unwrap();
         let str = String::from_utf8(buf).unwrap();
         assert_eq!(str, "1234567890");
     }
@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn test_bool_true() {
         let mut buf = Vec::new();
-        serialize_object(&mut buf, &KvObject::Bool(true), 0).unwrap();
+        serialize_object(&mut buf, &Object::Bool(true), 0).unwrap();
         let str = String::from_utf8(buf).unwrap();
         assert_eq!(str, "true");
     }
@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn test_bool_false() {
         let mut buf = Vec::new();
-        serialize_object(&mut buf, &KvObject::Bool(false), 0).unwrap();
+        serialize_object(&mut buf, &Object::Bool(false), 0).unwrap();
         let str = String::from_utf8(buf).unwrap();
         assert_eq!(str, "false");
     }
@@ -173,10 +173,10 @@ mod tests {
         serialize_map(
             &mut buf,
             &indexmap! {
-               "foo".to_string() => KvMapEntry::new(KvObject::Null),
-               "bar".to_string() => KvMapEntry::new(KvObject::Int(1234)),
-               "baz".to_string() => KvMapEntry {
-                   value: KvObject::String("my string".to_string()),
+               "foo".to_string() => MapEntry::new(Object::Null),
+               "bar".to_string() => MapEntry::new(Object::Int(1234)),
+               "baz".to_string() => MapEntry {
+                   value: Object::String("my string".to_string()),
                    flag: Some("flag1".to_string()),
                },
             },
@@ -200,9 +200,9 @@ mod tests {
         serialize_array(
             &mut buf,
             &vec![
-                KvObject::Int(1234),
-                KvObject::Int(5678),
-                KvObject::Int(9012),
+                Object::Int(1234),
+                Object::Int(5678),
+                Object::Int(9012),
             ],
             0,
         )
@@ -217,13 +217,13 @@ mod tests {
         serialize_array(
             &mut buf,
             &vec![
-                KvObject::Map(indexmap! {
-                    "foo".to_string() => KvMapEntry::new(KvObject::Int(1)),
-                    "bar".to_string() => KvMapEntry::new(KvObject::Int(2)),
+                Object::Map(indexmap! {
+                    "foo".to_string() => MapEntry::new(Object::Int(1)),
+                    "bar".to_string() => MapEntry::new(Object::Int(2)),
                 }),
-                KvObject::Map(indexmap! {
-                    "foo".to_string() => KvMapEntry::new(KvObject::Int(3)),
-                    "bar".to_string() => KvMapEntry::new(KvObject::Int(4)),
+                Object::Map(indexmap! {
+                    "foo".to_string() => MapEntry::new(Object::Int(3)),
+                    "bar".to_string() => MapEntry::new(Object::Int(4)),
                 }),
             ],
             0,

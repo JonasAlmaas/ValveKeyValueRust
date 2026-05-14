@@ -1,7 +1,7 @@
 use std::iter::Peekable;
 use std::str::Chars;
 
-use crate::KvParseError;
+use crate::ParserError;
 
 #[derive(Debug, PartialEq)]
 pub enum Token {
@@ -33,7 +33,7 @@ pub enum Token {
     Identifier(String),
 }
 
-fn get_xml_comment(it: &mut Peekable<Chars>) -> Result<Token, KvParseError> {
+fn get_xml_comment(it: &mut Peekable<Chars>) -> Result<Token, ParserError> {
     let mut result = String::new();
 
     if !matches!(it.next(), Some('<'))
@@ -41,7 +41,7 @@ fn get_xml_comment(it: &mut Peekable<Chars>) -> Result<Token, KvParseError> {
         || !matches!(it.next(), Some('-'))
         || !matches!(it.next(), Some('-'))
     {
-        return Err(KvParseError::UnexpectedSymbol(
+        return Err(ParserError::UnexpectedSymbol(
             "XML style comments must start with <!--".to_string(),
         ));
     }
@@ -56,10 +56,10 @@ fn get_xml_comment(it: &mut Peekable<Chars>) -> Result<Token, KvParseError> {
         }
     }
 
-    Err(KvParseError::UnterminatedComment)
+    Err(ParserError::UnterminatedComment)
 }
 
-fn get_single_line_comment(it: &mut Peekable<Chars>) -> Result<Token, KvParseError> {
+fn get_single_line_comment(it: &mut Peekable<Chars>) -> Result<Token, ParserError> {
     let mut result = String::new();
 
     while let Some(&c) = it.peek() {
@@ -75,7 +75,7 @@ fn get_single_line_comment(it: &mut Peekable<Chars>) -> Result<Token, KvParseErr
     Ok(Token::Comment(result.trim().to_string()))
 }
 
-fn get_multi_line_comment(it: &mut Peekable<Chars>) -> Result<Token, KvParseError> {
+fn get_multi_line_comment(it: &mut Peekable<Chars>) -> Result<Token, ParserError> {
     let mut result = String::new();
     let mut prev = ' ';
 
@@ -91,14 +91,14 @@ fn get_multi_line_comment(it: &mut Peekable<Chars>) -> Result<Token, KvParseErro
             }
         }
     }
-    Err(KvParseError::UnterminatedComment)
+    Err(ParserError::UnterminatedComment)
 }
 
-fn get_multiline_string(it: &mut Peekable<Chars>) -> Result<Token, KvParseError> {
+fn get_multiline_string(it: &mut Peekable<Chars>) -> Result<Token, ParserError> {
     let mut result = String::new();
 
     if !matches!(it.next(), Some('\n')) {
-        return Err(KvParseError::UnexpectedSymbol(
+        return Err(ParserError::UnexpectedSymbol(
             "Multiline string must start with \"\"\"\\n".to_string(),
         ));
     }
@@ -111,10 +111,10 @@ fn get_multiline_string(it: &mut Peekable<Chars>) -> Result<Token, KvParseError>
         }
     }
 
-    Err(KvParseError::UnterminatedString)
+    Err(ParserError::UnterminatedString)
 }
 
-fn get_string(it: &mut Peekable<Chars>) -> Result<Token, KvParseError> {
+fn get_string(it: &mut Peekable<Chars>) -> Result<Token, ParserError> {
     let mut result = String::new();
 
     if matches!(it.peek(), Some('"')) {
@@ -131,14 +131,14 @@ fn get_string(it: &mut Peekable<Chars>) -> Result<Token, KvParseError> {
         match c {
             '"' => return Ok(Token::String(result)),
             '\\' => {
-                let &c = it.peek().ok_or(KvParseError::UnterminatedString)?;
+                let &c = it.peek().ok_or(ParserError::UnterminatedString)?;
                 match c {
                     '"' | '\\' => result.push(c),
                     'n' => result.push('\n'),
                     'r' => result.push('\r'),
                     't' => result.push('\t'),
                     //'u' => // TODO: Handle \uHHHH (unicode)
-                    _ => return Err(KvParseError::InvalidEscape),
+                    _ => return Err(ParserError::InvalidEscape),
                 }
                 it.next();
             }
@@ -148,10 +148,10 @@ fn get_string(it: &mut Peekable<Chars>) -> Result<Token, KvParseError> {
         }
     }
 
-    Err(KvParseError::UnterminatedString)
+    Err(ParserError::UnterminatedString)
 }
 
-fn get_number(it: &mut Peekable<Chars>) -> Result<Token, KvParseError> {
+fn get_number(it: &mut Peekable<Chars>) -> Result<Token, ParserError> {
     let mut is_int = true;
     let mut s = String::new();
 
@@ -171,16 +171,16 @@ fn get_number(it: &mut Peekable<Chars>) -> Result<Token, KvParseError> {
 
     if is_int {
         Ok(Token::Int(s.parse::<i64>().map_err(|_| {
-            KvParseError::UnexpectedSymbol("Expected integer".to_string())
+            ParserError::UnexpectedSymbol("Expected integer".to_string())
         })?))
     } else {
         Ok(Token::Float(s.parse::<f64>().map_err(|_| {
-            KvParseError::UnexpectedSymbol("Expected float".to_string())
+            ParserError::UnexpectedSymbol("Expected float".to_string())
         })?))
     }
 }
 
-fn get_identifier(it: &mut Peekable<Chars>) -> Result<Token, KvParseError> {
+fn get_identifier(it: &mut Peekable<Chars>) -> Result<Token, ParserError> {
     let mut result = String::new();
 
     while let Some(&c) = it.peek() {
@@ -196,7 +196,7 @@ fn get_identifier(it: &mut Peekable<Chars>) -> Result<Token, KvParseError> {
     Ok(Token::Identifier(result))
 }
 
-pub fn tokenize(input: &str) -> Result<Vec<Token>, KvParseError> {
+pub fn tokenize(input: &str) -> Result<Vec<Token>, ParserError> {
     let mut tokens = vec![];
 
     let mut it = input.chars().peekable();
@@ -233,12 +233,12 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, KvParseError> {
             '<' => tokens.push(get_xml_comment(&mut it)?),
             '/' => {
                 it.next();
-                let c = it.next().ok_or(KvParseError::UnterminatedComment)?;
+                let c = it.next().ok_or(ParserError::UnterminatedComment)?;
                 match c {
                     '/' => tokens.push(get_single_line_comment(&mut it)?),
                     '*' => tokens.push(get_multi_line_comment(&mut it)?),
                     _ => {
-                        return Err(KvParseError::UnexpectedSymbol(format!(
+                        return Err(ParserError::UnexpectedSymbol(format!(
                             "Expected<'/' | '*'>  Actual<'{c}'>"
                         )));
                     }
@@ -254,7 +254,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, KvParseError> {
                 it.next();
             }
             _ => {
-                return Err(KvParseError::UnexpectedSymbol(format!("'{c}'")));
+                return Err(ParserError::UnexpectedSymbol(format!("'{c}'")));
             }
         }
     }
@@ -267,7 +267,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn comma() -> Result<(), KvParseError> {
+    fn comma() -> Result<(), ParserError> {
         let input = ",";
         let expected = [Token::Comma];
 
@@ -279,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn all_punctuation() -> Result<(), KvParseError> {
+    fn all_punctuation() -> Result<(), ParserError> {
         let input = "[{]},=:";
         let expected = [
             Token::LeftSquare,
@@ -299,7 +299,7 @@ mod tests {
     }
 
     #[test]
-    fn xml_comment() -> Result<(), KvParseError> {
+    fn xml_comment() -> Result<(), ParserError> {
         let input = r#"<!-- This is a comment -->"#;
         let expected = [Token::Comment("This is a comment".to_string())];
 
@@ -311,7 +311,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_xml_comment() -> Result<(), KvParseError> {
+    fn empty_xml_comment() -> Result<(), ParserError> {
         let input = r#"<!---->"#;
         let expected = [Token::Comment("".to_string())];
 
@@ -323,7 +323,7 @@ mod tests {
     }
 
     #[test]
-    fn single_line_comment() -> Result<(), KvParseError> {
+    fn single_line_comment() -> Result<(), ParserError> {
         let input = "foo // bar \n  baz";
         let expected = [
             Token::Identifier("foo".to_string()),
@@ -339,7 +339,7 @@ mod tests {
     }
 
     #[test]
-    fn multi_line_comment() -> Result<(), KvParseError> {
+    fn multi_line_comment() -> Result<(), ParserError> {
         let input = "foo /* bar \n\n baz */  baz";
         let expected = [
             Token::Identifier("foo".to_string()),
@@ -355,7 +355,7 @@ mod tests {
     }
 
     #[test]
-    fn trick_end_comment() -> Result<(), KvParseError> {
+    fn trick_end_comment() -> Result<(), ParserError> {
         let input = r#"<!-- Test --->"#;
         let expected = [Token::Comment("Test -".to_string())];
 
@@ -367,7 +367,7 @@ mod tests {
     }
 
     #[test]
-    fn string() -> Result<(), KvParseError> {
+    fn string() -> Result<(), ParserError> {
         let input = r#""Hello \" \r \n \t world""#;
         let expected = [Token::String("Hello \" \r \n \t world".to_string())];
 
@@ -379,7 +379,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_string() -> Result<(), KvParseError> {
+    fn empty_string() -> Result<(), ParserError> {
         let input = r#""""#;
         let expected = [Token::String("".to_string())];
 
@@ -391,7 +391,7 @@ mod tests {
     }
 
     #[test]
-    fn multi_line_string() -> Result<(), KvParseError> {
+    fn multi_line_string() -> Result<(), ParserError> {
         let input = r#"
 {
 """
@@ -414,7 +414,7 @@ Hello " \"
     }
 
     #[test]
-    fn identifier() -> Result<(), KvParseError> {
+    fn identifier() -> Result<(), ParserError> {
         let input = "name";
         let expected = [Token::Identifier("name".to_string())];
 
@@ -426,7 +426,7 @@ Hello " \"
     }
 
     #[test]
-    fn identifier_no_space() -> Result<(), KvParseError> {
+    fn identifier_no_space() -> Result<(), ParserError> {
         let input = "name=2";
         let expected = [
             Token::Identifier("name".to_string()),
@@ -442,7 +442,7 @@ Hello " \"
     }
 
     #[test]
-    fn integer() -> Result<(), KvParseError> {
+    fn integer() -> Result<(), ParserError> {
         let input = "1234";
         let expected = [Token::Int(1234)];
 
@@ -454,7 +454,7 @@ Hello " \"
     }
 
     #[test]
-    fn negative_integer() -> Result<(), KvParseError> {
+    fn negative_integer() -> Result<(), ParserError> {
         let input = "-1234";
         let expected = [Token::Int(-1234)];
 
@@ -466,7 +466,7 @@ Hello " \"
     }
 
     #[test]
-    fn float() -> Result<(), KvParseError> {
+    fn float() -> Result<(), ParserError> {
         let input = "3.14159";
         let expected = [Token::Float(3.14159)];
 
@@ -478,7 +478,7 @@ Hello " \"
     }
 
     #[test]
-    fn negative_float() -> Result<(), KvParseError> {
+    fn negative_float() -> Result<(), ParserError> {
         let input = "-3.14159";
         let expected = [Token::Float(-3.14159)];
 
@@ -490,7 +490,7 @@ Hello " \"
     }
 
     #[test]
-    fn complex() -> Result<(), KvParseError> {
+    fn complex() -> Result<(), ParserError> {
         let input = r#"{ name=["1", 3.14159 , {}  ] }"#;
         let expected = [
             Token::LeftCurly,

@@ -4,7 +4,7 @@ use std::slice::Iter;
 use indexmap::IndexMap;
 
 use crate::kv3::kv3_text::tokenizer::{Token, tokenize};
-use crate::{KvObject, KvParseError};
+use crate::{Object, ParserError};
 
 fn consume_comments(it: &mut Peekable<Iter<Token>>) {
     while let Some(t) = it.peek() {
@@ -22,22 +22,22 @@ fn is_keyword(id: &str) -> bool {
     }
 }
 
-fn parse_map(it: &mut Peekable<Iter<Token>>) -> Result<KvObject, KvParseError> {
+fn parse_map(it: &mut Peekable<Iter<Token>>) -> Result<Object, ParserError> {
     let mut result = IndexMap::new();
 
     consume_comments(it);
 
     while let Some(t) = it.next() {
         match t {
-            Token::RightCurly => return Ok(KvObject::Map(result)),
+            Token::RightCurly => return Ok(Object::Map(result)),
             Token::Identifier(key) => {
                 if result.contains_key(key) {
-                    return Err(KvParseError::DuplicateKey(key.clone()));
+                    return Err(ParserError::DuplicateKey(key.clone()));
                 }
 
                 consume_comments(it);
 
-                let t = it.next().ok_or(KvParseError::EarlyEnd)?;
+                let t = it.next().ok_or(ParserError::EarlyEnd)?;
                 if matches!(t, Token::Equal) {
                     let mut flag = None;
 
@@ -46,11 +46,11 @@ fn parse_map(it: &mut Peekable<Iter<Token>>) -> Result<KvObject, KvParseError> {
                         && !is_keyword(flag_id)
                     {
                         _ = it.next();
-                        let t = it.next().ok_or(KvParseError::EarlyEnd)?;
+                        let t = it.next().ok_or(ParserError::EarlyEnd)?;
                         if matches!(t, Token::Colon) {
                             flag = Some(flag_id.clone());
                         } else {
-                            return Err(KvParseError::UnexpectedToken(format!(
+                            return Err(ParserError::UnexpectedToken(format!(
                                 "Expected<:>  Actual<{t:?}>"
                             )));
                         }
@@ -58,16 +58,16 @@ fn parse_map(it: &mut Peekable<Iter<Token>>) -> Result<KvObject, KvParseError> {
 
                     let value = parse_obj(it)?;
 
-                    result.insert(key.clone(), crate::KvMapEntry { value, flag });
+                    result.insert(key.clone(), crate::MapEntry { value, flag });
                 } else {
-                    return Err(KvParseError::UnexpectedToken(format!(
+                    return Err(ParserError::UnexpectedToken(format!(
                         "Expected<=>  Actual<{t:?}>"
                     )));
                 }
             }
             Token::Comment(_) => unreachable!(),
             _ => {
-                return Err(KvParseError::UnexpectedToken(format!(
+                return Err(ParserError::UnexpectedToken(format!(
                     "Expected<'}}' | Identifier>  Actual<{t:?}>"
                 )));
             }
@@ -76,10 +76,10 @@ fn parse_map(it: &mut Peekable<Iter<Token>>) -> Result<KvObject, KvParseError> {
         consume_comments(it);
     }
 
-    Err(KvParseError::UnterminatedMap)
+    Err(ParserError::UnterminatedMap)
 }
 
-fn parse_array(it: &mut Peekable<Iter<Token>>) -> Result<KvObject, KvParseError> {
+fn parse_array(it: &mut Peekable<Iter<Token>>) -> Result<Object, ParserError> {
     let mut result = Vec::new();
 
     while matches!(it.peek(), Some(_)) {
@@ -87,7 +87,7 @@ fn parse_array(it: &mut Peekable<Iter<Token>>) -> Result<KvObject, KvParseError>
 
         if matches!(it.peek(), Some(Token::RightSquare)) {
             it.next();
-            return Ok(KvObject::Array(result));
+            return Ok(Object::Array(result));
         }
 
         result.push(parse_obj(it)?);
@@ -98,43 +98,43 @@ fn parse_array(it: &mut Peekable<Iter<Token>>) -> Result<KvObject, KvParseError>
         }
     }
 
-    Err(KvParseError::UnterminatedArray)
+    Err(ParserError::UnterminatedArray)
 }
 
-fn parse_obj(it: &mut Peekable<Iter<Token>>) -> Result<KvObject, KvParseError> {
+fn parse_obj(it: &mut Peekable<Iter<Token>>) -> Result<Object, ParserError> {
     consume_comments(it);
 
-    let t = it.next().ok_or(KvParseError::EarlyEnd)?;
+    let t = it.next().ok_or(ParserError::EarlyEnd)?;
     match t {
         Token::LeftCurly => parse_map(it),
         Token::LeftSquare => parse_array(it),
-        Token::String(v) => Ok(KvObject::String(v.clone())),
-        Token::Int(v) => Ok(KvObject::Int(*v)),
-        Token::Float(v) => Ok(KvObject::Float(*v)),
+        Token::String(v) => Ok(Object::String(v.clone())),
+        Token::Int(v) => Ok(Object::Int(*v)),
+        Token::Float(v) => Ok(Object::Float(*v)),
         Token::Identifier(id) => {
             if is_keyword(id) {
                 match id.as_str() {
-                    "null" => Ok(KvObject::Null),
-                    "true" => Ok(KvObject::Bool(true)),
-                    "false" => Ok(KvObject::Bool(false)),
-                    _ => Err(KvParseError::UnexpectedToken(format!(
+                    "null" => Ok(Object::Null),
+                    "true" => Ok(Object::Bool(true)),
+                    "false" => Ok(Object::Bool(false)),
+                    _ => Err(ParserError::UnexpectedToken(format!(
                         "Unknown keyword \"{id}\""
                     ))),
                 }
             } else {
-                Err(KvParseError::UnexpectedToken(format!(
+                Err(ParserError::UnexpectedToken(format!(
                     "Expected<keyword>  Actual<{id}>"
                 )))
             }
         }
         Token::RightCurly | Token::RightSquare | Token::Comma | Token::Equal | Token::Colon => {
-            Err(KvParseError::UnexpectedToken(format!("{t:?}")))
+            Err(ParserError::UnexpectedToken(format!("{t:?}")))
         }
         Token::Comment(_) => unreachable!(),
     }
 }
 
-pub fn parse(input: &str) -> Result<KvObject, KvParseError> {
+pub fn parse(input: &str) -> Result<Object, ParserError> {
     let tokens = tokenize(input)?;
     let mut it = tokens.iter().peekable();
     parse_obj(&mut it)
@@ -144,14 +144,14 @@ pub fn parse(input: &str) -> Result<KvObject, KvParseError> {
 mod tests {
     use indexmap::indexmap;
 
-    use crate::KvMapEntry;
+    use crate::MapEntry;
 
     use super::*;
 
     #[test]
-    fn parse_empty_object() -> Result<(), KvParseError> {
+    fn parse_empty_object() -> Result<(), ParserError> {
         let input = "{}";
-        let expected = KvObject::Map(IndexMap::new());
+        let expected = Object::Map(IndexMap::new());
 
         let actual = parse(input)?;
 
@@ -161,9 +161,9 @@ mod tests {
     }
 
     #[test]
-    fn parse_empty_array() -> Result<(), KvParseError> {
+    fn parse_empty_array() -> Result<(), ParserError> {
         let input = "[]";
-        let expected = KvObject::Array(Vec::new());
+        let expected = Object::Array(Vec::new());
 
         let actual = parse(input)?;
 
@@ -173,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn parse_simple_object() -> Result<(), KvParseError> {
+    fn parse_simple_object() -> Result<(), ParserError> {
         let input = r#"
 {
     foo = 1
@@ -182,10 +182,10 @@ mod tests {
 }
 "#;
 
-        let expected = KvObject::Map(indexmap! {
-            "foo".to_string() => KvMapEntry::new(KvObject::Int(1)),
-            "bar".to_string() => KvMapEntry::new(KvObject::Float(3.14)),
-            "baz".to_string() => KvMapEntry::new(KvObject::String("my string".to_string())),
+        let expected = Object::Map(indexmap! {
+            "foo".to_string() => MapEntry::new(Object::Int(1)),
+            "bar".to_string() => MapEntry::new(Object::Float(3.14)),
+            "baz".to_string() => MapEntry::new(Object::String("my string".to_string())),
         });
 
         let actual = parse(input)?;
@@ -196,13 +196,13 @@ mod tests {
     }
 
     #[test]
-    fn parse_map_with_array() -> Result<(), KvParseError> {
+    fn parse_map_with_array() -> Result<(), ParserError> {
         let input = "{ foo = [ 1, 2, 3 ] }";
-        let expected = KvObject::Map(indexmap! {
-            "foo".to_string() => KvMapEntry::new(KvObject::Array(vec![
-                KvObject::Int(1),
-                KvObject::Int(2),
-                KvObject::Int(3),
+        let expected = Object::Map(indexmap! {
+            "foo".to_string() => MapEntry::new(Object::Array(vec![
+                Object::Int(1),
+                Object::Int(2),
+                Object::Int(3),
             ]))
         });
 
@@ -214,9 +214,9 @@ mod tests {
     }
 
     #[test]
-    fn parse_simple_array() -> Result<(), KvParseError> {
+    fn parse_simple_array() -> Result<(), ParserError> {
         let input = "[ 1, 2, 3 ]";
-        let expected = KvObject::Array(vec![KvObject::Int(1), KvObject::Int(2), KvObject::Int(3)]);
+        let expected = Object::Array(vec![Object::Int(1), Object::Int(2), Object::Int(3)]);
 
         let actual = parse(input)?;
 
@@ -226,11 +226,11 @@ mod tests {
     }
 
     #[test]
-    fn parse_nested_array() -> Result<(), KvParseError> {
+    fn parse_nested_array() -> Result<(), ParserError> {
         let input = "[ [ 1, 2 ], 3 ]";
-        let expected = KvObject::Array(vec![
-            KvObject::Array(vec![KvObject::Int(1), KvObject::Int(2)]),
-            KvObject::Int(3),
+        let expected = Object::Array(vec![
+            Object::Array(vec![Object::Int(1), Object::Int(2)]),
+            Object::Int(3),
         ]);
 
         let actual = parse(input)?;
@@ -241,7 +241,7 @@ mod tests {
     }
 
     #[test]
-    fn parse_complex_map() -> Result<(), KvParseError> {
+    fn parse_complex_map() -> Result<(), ParserError> {
         let input = r#"
 <!-- Header -->
 {
@@ -263,22 +263,22 @@ mod tests {
     ]
 }
 "#;
-        let expected = KvObject::Map(indexmap! {
-            "foo".to_string() => KvMapEntry::new(KvObject::Bool(true)),
-            "bar".to_string() => KvMapEntry::new(KvObject::Bool(false)),
-            "baz".to_string() => KvMapEntry::new(KvObject::String("my string".to_string())),
-            "aa".to_string() => KvMapEntry::new(KvObject::Map(indexmap! {
-                "foo".to_string() => KvMapEntry::new(KvObject::Int(12)),
-                "bar".to_string() => KvMapEntry::new(KvObject::Float(3.14)),
+        let expected = Object::Map(indexmap! {
+            "foo".to_string() => MapEntry::new(Object::Bool(true)),
+            "bar".to_string() => MapEntry::new(Object::Bool(false)),
+            "baz".to_string() => MapEntry::new(Object::String("my string".to_string())),
+            "aa".to_string() => MapEntry::new(Object::Map(indexmap! {
+                "foo".to_string() => MapEntry::new(Object::Int(12)),
+                "bar".to_string() => MapEntry::new(Object::Float(3.14)),
             })),
-            "bb".to_string() => KvMapEntry::new(KvObject::Array(vec![
-                KvObject::Int(0),
-                KvObject::Int(1),
-                KvObject::Int(2),
+            "bb".to_string() => MapEntry::new(Object::Array(vec![
+                Object::Int(0),
+                Object::Int(1),
+                Object::Int(2),
             ])),
-            "cc".to_string() => KvMapEntry::new(KvObject::Array(vec![
-                KvObject::Map(indexmap! {
-                    "inner".to_string() => KvMapEntry::new(KvObject::Bool(true))
+            "cc".to_string() => MapEntry::new(Object::Array(vec![
+                Object::Map(indexmap! {
+                    "inner".to_string() => MapEntry::new(Object::Bool(true))
                 })
             ])),
         });
