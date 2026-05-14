@@ -183,9 +183,9 @@ mod tests {
 "#;
 
         let expected = Object::Map(indexmap! {
-            "foo".to_string() => MapEntry::new(Object::Int(1)),
-            "bar".to_string() => MapEntry::new(Object::Float(3.14)),
-            "baz".to_string() => MapEntry::new(Object::String("my string".to_string())),
+            "foo".to_string() => Object::Int(1).into(),
+            "bar".to_string() => Object::Float(3.14).into(),
+            "baz".to_string() => Object::String("my string".to_string()).into(),
         });
 
         let actual = parse(input)?;
@@ -199,11 +199,11 @@ mod tests {
     fn parse_map_with_array() -> Result<(), ParserError> {
         let input = "{ foo = [ 1, 2, 3 ] }";
         let expected = Object::Map(indexmap! {
-            "foo".to_string() => MapEntry::new(Object::Array(vec![
+            "foo".to_string() => Object::Array(vec![
                 Object::Int(1),
                 Object::Int(2),
                 Object::Int(3),
-            ]))
+            ]).into()
         });
 
         let actual = parse(input)?;
@@ -264,23 +264,23 @@ mod tests {
 }
 "#;
         let expected = Object::Map(indexmap! {
-            "foo".to_string() => MapEntry::new(Object::Bool(true)),
-            "bar".to_string() => MapEntry::new(Object::Bool(false)),
-            "baz".to_string() => MapEntry::new(Object::String("my string".to_string())),
-            "aa".to_string() => MapEntry::new(Object::Map(indexmap! {
-                "foo".to_string() => MapEntry::new(Object::Int(12)),
-                "bar".to_string() => MapEntry::new(Object::Float(3.14)),
-            })),
-            "bb".to_string() => MapEntry::new(Object::Array(vec![
+            "foo".to_string() => Object::Bool(true).into(),
+            "bar".to_string() => Object::Bool(false).into(),
+            "baz".to_string() => Object::String("my string".to_string()).into(),
+            "aa".to_string() => Object::Map(indexmap! {
+                "foo".to_string() => Object::Int(12).into(),
+                "bar".to_string() => Object::Float(3.14).into(),
+            }).into(),
+            "bb".to_string() => Object::Array(vec![
                 Object::Int(0),
                 Object::Int(1),
                 Object::Int(2),
-            ])),
-            "cc".to_string() => MapEntry::new(Object::Array(vec![
+            ]).into(),
+            "cc".to_string() => Object::Array(vec![
                 Object::Map(indexmap! {
-                    "inner".to_string() => MapEntry::new(Object::Bool(true))
+                    "inner".to_string() => Object::Bool(true).into()
                 })
-            ])),
+            ]).into(),
         });
 
         let actual = parse(input)?;

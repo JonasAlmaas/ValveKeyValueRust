@@ -24,12 +24,9 @@ pub struct MapEntry {
     pub flag: Option<String>,
 }
 
-impl MapEntry {
-    pub fn new(obj: Object) -> MapEntry {
-        MapEntry {
-            value: obj,
-            flag: None,
-        }
+impl From<Object> for MapEntry {
+    fn from(value: Object) -> Self {
+        Self { value, flag: None }
     }
 }
 

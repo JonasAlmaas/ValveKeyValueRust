@@ -171,8 +171,8 @@ mod tests {
         serialize_map(
             &mut buf,
             &indexmap! {
-               "foo".to_string() => MapEntry::new(Object::Null),
-               "bar".to_string() => MapEntry::new(Object::Int(1234)),
+               "foo".to_string() => Object::Null.into(),
+               "bar".to_string() => Object::Int(1234).into(),
                "baz".to_string() => MapEntry {
                    value: Object::String("my string".to_string()),
                    flag: Some("flag1".to_string()),
@@ -212,12 +212,12 @@ mod tests {
             &mut buf,
             &vec![
                 Object::Map(indexmap! {
-                    "foo".to_string() => MapEntry::new(Object::Int(1)),
-                    "bar".to_string() => MapEntry::new(Object::Int(2)),
+                    "foo".to_string() => Object::Int(1).into(),
+                    "bar".to_string() => Object::Int(2).into(),
                 }),
                 Object::Map(indexmap! {
-                    "foo".to_string() => MapEntry::new(Object::Int(3)),
-                    "bar".to_string() => MapEntry::new(Object::Int(4)),
+                    "foo".to_string() => Object::Int(3).into(),
+                    "bar".to_string() => Object::Int(4).into(),
                 }),
             ],
             0,
