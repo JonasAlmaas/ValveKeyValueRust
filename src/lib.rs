@@ -60,18 +60,18 @@ pub enum ParserError {
     DuplicateKey(String),
 }
 
-pub fn parse(input: &str, format: Option<Format>) -> Result<Object, ParserError> {
-    let format = match format {
-        Some(fmt) => fmt,
-        None => todo!("Automatic format detection is not supported yet"),
-    };
-
-    match format {
-        Format::Kv3Text => kv3::kv3_text::parser::parse(input),
-    }
-}
-
 impl Object {
+    pub fn parse(input: &str, format: Option<Format>) -> Result<Object, ParserError> {
+        let format = match format {
+            Some(fmt) => fmt,
+            None => todo!("Automatic format detection is not supported yet"),
+        };
+
+        match format {
+            Format::Kv3Text => kv3::kv3_text::parser::parse(input),
+        }
+    }
+
     pub fn serialize(
         &self,
         out: &mut impl Write,

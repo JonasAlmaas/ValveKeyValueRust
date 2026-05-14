@@ -40,7 +40,7 @@ Used by the Source 2 engine
 use valve_key_value as kv;
 
 let fstr = fs::read_to_string("file.kv3").unwrap();
-let obj = kv::parse(&fstr, Some(kv::Format::Kv3Text)).unwrap();
+let obj = kv::Object::parse(&fstr, Some(kv::Format::Kv3Text)).unwrap();
 ```
 
 ### Serializing to text
