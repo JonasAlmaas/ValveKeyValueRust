@@ -17,7 +17,7 @@ fn consume_comments(it: &mut Peekable<Iter<Token>>) {
 
 fn is_keyword(id: &str) -> bool {
     match id {
-        "true" | "false" => true,
+        "null" | "true" | "false" => true,
         _ => false,
     }
 }
@@ -114,6 +114,7 @@ fn parse_obj(it: &mut Peekable<Iter<Token>>) -> Result<KvObject, KvParseError> {
         Token::Identifier(id) => {
             if is_keyword(id) {
                 match id.as_str() {
+                    "null" => Ok(KvObject::Null),
                     "true" => Ok(KvObject::Bool(true)),
                     "false" => Ok(KvObject::Bool(false)),
                     _ => Err(KvParseError::UnexpectedToken(format!(
