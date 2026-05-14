@@ -20,9 +20,7 @@ fn is_multiline(obj: &Object) -> bool {
         Object::Float(_) => false,
         Object::Bool(_) => false,
         Object::Map(_) => true,
-        Object::Array(arr) => {
-            arr.len() > 0 && matches!(arr[0], Object::Array(_) | Object::Map(_))
-        }
+        Object::Array(arr) => arr.len() > 0 && matches!(arr[0], Object::Array(_) | Object::Map(_)),
         Object::Bin(_) => todo!(),
     }
 }
@@ -199,11 +197,7 @@ mod tests {
         let mut buf = Vec::new();
         serialize_array(
             &mut buf,
-            &vec![
-                Object::Int(1234),
-                Object::Int(5678),
-                Object::Int(9012),
-            ],
+            &vec![Object::Int(1234), Object::Int(5678), Object::Int(9012)],
             0,
         )
         .unwrap();
