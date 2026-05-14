@@ -21,8 +21,14 @@ fn is_multiline(obj: &Object) -> bool {
         Object::Bool(_) => false,
         Object::Map(_) => true,
         Object::Array(arr) => arr.len() > 0 && matches!(arr[0], Object::Array(_) | Object::Map(_)),
-        Object::Bin(_) => todo!(),
+        Object::Blob(_) => true,
     }
+}
+
+fn is_complex_identifier(s: &str) -> bool {
+    matches!(s.chars().next(), Some('0'..='9'))
+        || s.chars()
+            .any(|r| !matches!(r, 'a'..='z' | 'A'..='Z' | '_' | '0'..='9'))
 }
 
 fn serialize_map(
@@ -38,14 +44,26 @@ fn serialize_map(
 
         for (k, v) in map {
             write_indent(out, indent)?;
-            out.write_fmt(format_args!("{} = ", k))?;
+
+            if is_complex_identifier(k) {
+                out.write_fmt(format_args!("\"{}\"", k))?;
+            } else {
+                out.write_fmt(format_args!("{}", k))?;
+            }
+
+            out.write_all(b" = ")?;
+
             if let Some(flag) = &v.flag {
                 out.write_fmt(format_args!("{}:", flag))?;
             }
+
             if is_multiline(&v.value) {
                 out.write_all(NEW_LINE)?;
-                write_indent(out, indent)?;
+                if !matches!(v.value, Object::Blob(_)) {
+                    write_indent(out, indent)?;
+                }
             }
+
             serialize_object(out, &v.value, indent)?;
             out.write_all(NEW_LINE)?;
         }
@@ -103,6 +121,36 @@ fn serialize_array(
     Ok(())
 }
 
+fn serialize_blob(
+    out: &mut impl Write,
+    blob: &Vec<u8>,
+    indent: usize,
+) -> Result<(), std::io::Error> {
+    out.write_all(b"#[")?;
+    out.write_all(NEW_LINE)?;
+
+    {
+        let indent = indent + 1;
+
+        for (ix, b) in blob.iter().enumerate() {
+            out.write_fmt(format_args!("{b:02X}"))?;
+
+            if (ix + 1) % 32 == 0 {
+                out.write_all(NEW_LINE)?;
+                write_indent(out, indent)?;
+            } else if ix < blob.len() - 1 {
+                out.write_all(b" ")?;
+            }
+        }
+    }
+
+    out.write_all(NEW_LINE)?;
+    write_indent(out, indent)?;
+    out.write_all(b"]")?;
+
+    Ok(())
+}
+
 pub fn serialize_object(
     out: &mut impl Write,
     obj: &Object,
@@ -116,7 +164,7 @@ pub fn serialize_object(
         Object::Bool(v) => out.write_all(v.to_string().as_bytes()),
         Object::Map(map) => serialize_map(out, map, indent),
         Object::Array(arr) => serialize_array(out, arr, indent),
-        Object::Bin(_) => todo!(),
+        Object::Blob(blob) => serialize_blob(out, blob, indent),
     }
 }
 

@@ -3,12 +3,12 @@ use std::slice::Iter;
 
 use indexmap::IndexMap;
 
-use crate::kv3::kv3_text::tokenizer::{Token, tokenize};
+use crate::kv3::kv3_text::tokenizer::{Token, TokenWrapper, tokenize};
 use crate::{Object, ParserError};
 
-fn consume_comments(it: &mut Peekable<Iter<Token>>) {
+fn consume_comments(it: &mut Peekable<Iter<TokenWrapper>>) {
     while let Some(t) = it.peek() {
-        match t {
+        match &t.token {
             Token::Comment(_) => _ = it.next(),
             _ => return,
         }
@@ -22,15 +22,15 @@ fn is_keyword(id: &str) -> bool {
     }
 }
 
-fn parse_map(it: &mut Peekable<Iter<Token>>) -> Result<Object, ParserError> {
+fn parse_map(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserError> {
     let mut result = IndexMap::new();
 
     consume_comments(it);
 
     while let Some(t) = it.next() {
-        match t {
+        match &t.token {
             Token::RightCurly => return Ok(Object::Map(result)),
-            Token::Identifier(key) => {
+            Token::Identifier(key) | Token::String(key) => {
                 if result.contains_key(key) {
                     return Err(ParserError::DuplicateKey(key.clone()));
                 }
@@ -38,16 +38,25 @@ fn parse_map(it: &mut Peekable<Iter<Token>>) -> Result<Object, ParserError> {
                 consume_comments(it);
 
                 let t = it.next().ok_or(ParserError::EarlyEnd)?;
-                if matches!(t, Token::Equal) {
+                if matches!(t.token, Token::Equal) {
                     let mut flag = None;
 
                     // Check for flags
-                    if let Some(Token::Identifier(flag_id)) = it.peek()
+                    if let Some(TokenWrapper {
+                        token: Token::Identifier(flag_id),
+                        ..
+                    }) = it.peek()
                         && !is_keyword(flag_id)
                     {
                         _ = it.next();
                         let t = it.next().ok_or(ParserError::EarlyEnd)?;
-                        if matches!(t, Token::Colon) {
+                        if matches!(
+                            t,
+                            TokenWrapper {
+                                token: Token::Colon,
+                                ..
+                            }
+                        ) {
                             flag = Some(flag_id.clone());
                         } else {
                             return Err(ParserError::UnexpectedToken(format!(
@@ -79,13 +88,19 @@ fn parse_map(it: &mut Peekable<Iter<Token>>) -> Result<Object, ParserError> {
     Err(ParserError::UnterminatedMap)
 }
 
-fn parse_array(it: &mut Peekable<Iter<Token>>) -> Result<Object, ParserError> {
+fn parse_array(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserError> {
     let mut result = Vec::new();
 
     while matches!(it.peek(), Some(_)) {
         consume_comments(it);
 
-        if matches!(it.peek(), Some(Token::RightSquare)) {
+        if matches!(
+            it.peek(),
+            Some(TokenWrapper {
+                token: Token::RightSquare,
+                ..
+            })
+        ) {
             it.next();
             return Ok(Object::Array(result));
         }
@@ -93,7 +108,13 @@ fn parse_array(it: &mut Peekable<Iter<Token>>) -> Result<Object, ParserError> {
         result.push(parse_obj(it)?);
 
         consume_comments(it);
-        if matches!(it.peek(), Some(Token::Comma)) {
+        if matches!(
+            it.peek(),
+            Some(TokenWrapper {
+                token: Token::Comma,
+                ..
+            })
+        ) {
             _ = it.next();
         }
     }
@@ -101,18 +122,47 @@ fn parse_array(it: &mut Peekable<Iter<Token>>) -> Result<Object, ParserError> {
     Err(ParserError::UnterminatedArray)
 }
 
-fn parse_obj(it: &mut Peekable<Iter<Token>>) -> Result<Object, ParserError> {
+fn parse_blob(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserError> {
+    let mut result = Vec::new();
+
+    while let Some(t) = it.next() {
+        match t.token {
+            Token::RightSquare => return Ok(Object::Blob(result)),
+            Token::Int(_) | Token::Identifier(_) => {
+                result.push(
+                    u8::from_str_radix(&t.text, 16)
+                        .map_err(|_| ParserError::UnexpectedValue(format!("{}", t.text)))?,
+                );
+            }
+            Token::Comment(_) => (),
+            Token::LeftCurly
+            | Token::RightCurly
+            | Token::LeftSquare
+            | Token::Comma
+            | Token::Equal
+            | Token::Colon
+            | Token::HashLeftSquare
+            | Token::String(_)
+            | Token::Float(_) => return Err(ParserError::UnexpectedToken("".into())),
+        }
+    }
+
+    Err(ParserError::UnterminatedBlob)
+}
+
+fn parse_obj(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserError> {
     consume_comments(it);
 
     let t = it.next().ok_or(ParserError::EarlyEnd)?;
-    match t {
-        Token::LeftCurly => parse_map(it),
-        Token::LeftSquare => parse_array(it),
+    match &t.token {
         Token::String(v) => Ok(Object::String(v.clone())),
         Token::Int(v) => Ok(Object::Int(*v)),
         Token::Float(v) => Ok(Object::Float(*v)),
+        Token::LeftCurly => parse_map(it),
+        Token::LeftSquare => parse_array(it),
+        Token::HashLeftSquare => parse_blob(it),
         Token::Identifier(id) => {
-            if is_keyword(id) {
+            if is_keyword(&id) {
                 match id.as_str() {
                     "null" => Ok(Object::Null),
                     "true" => Ok(Object::Bool(true)),
@@ -222,6 +272,20 @@ mod tests {
     fn parse_nested_array() -> Result<(), ParserError> {
         let input = "[ [ 1, 2 ], 3 ]";
         let expected = Object::Array(vec![vec![1, 2].into(), 3.into()]);
+
+        let actual = parse(input)?;
+
+        assert_eq!(actual, expected);
+
+        Ok(())
+    }
+
+    #[test]
+    fn parse_blob() -> Result<(), ParserError> {
+        let input = "#[ 89 50 4E 47 0D 0A 1A 0A 00 00 00 0D ]";
+        let expected = Object::Blob(vec![
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+        ]);
 
         let actual = parse(input)?;
 

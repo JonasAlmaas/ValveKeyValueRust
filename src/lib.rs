@@ -15,7 +15,7 @@ pub enum Object {
     Bool(bool),
     Map(IndexMap<String, MapEntry>),
     Array(Vec<Object>),
-    Bin(Vec<u8>),
+    Blob(Vec<u8>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -52,10 +52,14 @@ pub enum ParserError {
     // Parser
     #[error("Unexpected token: {0}")]
     UnexpectedToken(String),
+    #[error("Unexpected value: {0}")]
+    UnexpectedValue(String),
     #[error("Unterminated map")]
     UnterminatedMap,
     #[error("Unterminated array")]
     UnterminatedArray,
+    #[error("Unterminated blob")]
+    UnterminatedBlob,
     #[error("Duplicate key in map \"{0}\"")]
     DuplicateKey(String),
 }
