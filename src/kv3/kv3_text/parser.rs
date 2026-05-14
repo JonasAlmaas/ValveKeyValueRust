@@ -249,7 +249,7 @@ mod tests {
     foo = true
     bar=false
     baz = "my string"
-    aa = 
+    aa =
     {
         foo = 12
         bar = 3.14
