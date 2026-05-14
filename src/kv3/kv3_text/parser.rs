@@ -3,9 +3,8 @@ use std::slice::Iter;
 
 use indexmap::IndexMap;
 
-use crate::KvObject;
 use crate::kv3::kv3_text::tokenizer::{Token, tokenize};
-use crate::parser::KvParseError;
+use crate::{KvObject, KvParseError};
 
 fn consume_comments(it: &mut Peekable<Iter<Token>>) {
     while let Some(t) = it.peek() {

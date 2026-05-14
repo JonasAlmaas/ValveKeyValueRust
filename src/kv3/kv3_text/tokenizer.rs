@@ -1,7 +1,7 @@
 use std::iter::Peekable;
 use std::str::Chars;
 
-use crate::parser::KvParseError;
+use crate::KvParseError;
 
 #[derive(Debug, PartialEq)]
 pub enum Token {
