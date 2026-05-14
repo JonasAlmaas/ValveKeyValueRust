@@ -142,16 +142,14 @@ pub fn parse(input: &str) -> Result<Object, ParserError> {
 
 #[cfg(test)]
 mod tests {
-    use indexmap::indexmap;
-
-    use crate::MapEntry;
+    use crate::map;
 
     use super::*;
 
     #[test]
     fn parse_empty_object() -> Result<(), ParserError> {
         let input = "{}";
-        let expected = Object::Map(IndexMap::new());
+        let expected = map! {};
 
         let actual = parse(input)?;
 
@@ -181,12 +179,11 @@ mod tests {
     baz = "my string"
 }
 "#;
-
-        let expected = Object::Map(indexmap! {
-            "foo".to_string() => Object::Int(1).into(),
-            "bar".to_string() => Object::Float(3.14).into(),
-            "baz".to_string() => Object::String("my string".to_string()).into(),
-        });
+        let expected = map! {
+            "foo" => 1,
+            "bar" => 3.14,
+            "baz" => "my string",
+        };
 
         let actual = parse(input)?;
 
@@ -198,13 +195,9 @@ mod tests {
     #[test]
     fn parse_map_with_array() -> Result<(), ParserError> {
         let input = "{ foo = [ 1, 2, 3 ] }";
-        let expected = Object::Map(indexmap! {
-            "foo".to_string() => Object::Array(vec![
-                Object::Int(1),
-                Object::Int(2),
-                Object::Int(3),
-            ]).into()
-        });
+        let expected = map! {
+            "foo" => vec![1, 2, 3]
+        };
 
         let actual = parse(input)?;
 
@@ -216,7 +209,7 @@ mod tests {
     #[test]
     fn parse_simple_array() -> Result<(), ParserError> {
         let input = "[ 1, 2, 3 ]";
-        let expected = Object::Array(vec![Object::Int(1), Object::Int(2), Object::Int(3)]);
+        let expected = vec![1, 2, 3].into();
 
         let actual = parse(input)?;
 
@@ -228,10 +221,7 @@ mod tests {
     #[test]
     fn parse_nested_array() -> Result<(), ParserError> {
         let input = "[ [ 1, 2 ], 3 ]";
-        let expected = Object::Array(vec![
-            Object::Array(vec![Object::Int(1), Object::Int(2)]),
-            Object::Int(3),
-        ]);
+        let expected = Object::Array(vec![vec![1, 2].into(), 3.into()]);
 
         let actual = parse(input)?;
 
@@ -263,25 +253,21 @@ mod tests {
     ]
 }
 "#;
-        let expected = Object::Map(indexmap! {
-            "foo".to_string() => Object::Bool(true).into(),
-            "bar".to_string() => Object::Bool(false).into(),
-            "baz".to_string() => Object::String("my string".to_string()).into(),
-            "aa".to_string() => Object::Map(indexmap! {
-                "foo".to_string() => Object::Int(12).into(),
-                "bar".to_string() => Object::Float(3.14).into(),
-            }).into(),
-            "bb".to_string() => Object::Array(vec![
-                Object::Int(0),
-                Object::Int(1),
-                Object::Int(2),
-            ]).into(),
-            "cc".to_string() => Object::Array(vec![
-                Object::Map(indexmap! {
-                    "inner".to_string() => Object::Bool(true).into()
-                })
-            ]).into(),
-        });
+        let expected = map! {
+            "foo" => true,
+            "bar" => false,
+            "baz" => "my string",
+            "aa" => map! {
+                "foo" => 12,
+                "bar" => 3.14,
+            },
+            "bb" => vec![0, 1, 2],
+            "cc" => vec![
+                map! {
+                    "inner" => true
+                }
+            ],
+        };
 
         let actual = parse(input)?;
 

@@ -4,7 +4,7 @@ use std::io::Write;
 
 use indexmap::IndexMap;
 
-use crate::kv3::{Kv3Id, KvHeader};
+use crate::kv3::Kv3Id;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Object {
@@ -76,26 +76,19 @@ impl Object {
         &self,
         out: &mut impl Write,
         serilization_format: Format,
-        header: Option<&KvHeader>,
     ) -> Result<(), std::io::Error> {
         match serilization_format {
             Format::Kv3Text => {
                 /*if !matches!(self, KvObject::Map(_)) {
                 }*/
 
-                let (encoding, format) = if let Some(header) = header {
-                    (&header.encoding, &header.format)
-                } else {
-                    (
-                        &Kv3Id {
-                            name: "text".to_string(),
-                            id: kv3::ENC_EXT,
-                        },
-                        &Kv3Id {
-                            name: "generic".to_string(),
-                            id: kv3::FMT_GENERIC,
-                        },
-                    )
+                let encoding = Kv3Id {
+                    name: "text".to_string(),
+                    id: kv3::ENC_EXT,
+                };
+                let format = Kv3Id {
+                    name: "generic".to_string(),
+                    id: kv3::FMT_GENERIC,
                 };
 
                 out.write_fmt(format_args!(
@@ -110,3 +103,56 @@ impl Object {
         }
     }
 }
+
+#[macro_export]
+macro_rules! map {
+    () => (
+        $crate::Object::Map(indexmap::IndexMap::new())
+    );
+    {$($k:expr => $v:expr),* $(,)?} => {
+        $crate::Object::Map(indexmap::indexmap! {
+            $($k.to_string() => $crate::MapEntry::from($crate::Object::from($v))),*
+        })
+    };
+}
+
+macro_rules! impl_from_for_object {
+    ($variant:ident, $($t:ty),+) => {
+        $(impl From<$t> for Object {
+            fn from(v: $t) -> Self { Object::$variant(v.into()) }
+        })+
+    };
+}
+
+impl_from_for_object!(Bool, bool);
+impl_from_for_object!(Int, i8, i16, i32, i64, u8, u16, u32);
+impl_from_for_object!(Float, f32, f64);
+impl_from_for_object!(String, String, &str);
+impl_from_for_object!(Array, Vec<Object>);
+
+macro_rules! impl_from_for_map_entry {
+    ($($t:ty),+) => {
+        $(impl From<$t> for MapEntry {
+            fn from(v: $t) -> Self {
+                MapEntry {
+                    value: v.into(),
+                    flag: None,
+                }
+            }
+        })+
+    };
+}
+
+impl_from_for_map_entry!(bool, i8, i16, i32, i64, u8, u16, u32, f32, f64, String);
+
+macro_rules! impl_from_vec_for_object {
+    ($($t:ty),+) => {
+        $(impl From<Vec<$t>> for Object {
+            fn from(v: Vec<$t>) -> Self {
+                Object::Array(v.into_iter().map(|r| r.into()).collect())
+            }
+        })+
+    };
+}
+
+impl_from_vec_for_object!(bool, i8, i16, i32, i64, u8, u16, u32, f32, f64, String);

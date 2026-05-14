@@ -122,6 +122,8 @@ pub fn serialize_object(
 
 #[cfg(test)]
 mod tests {
+    use crate::map;
+
     use super::*;
     use indexmap::indexmap;
 
@@ -136,7 +138,7 @@ mod tests {
     #[test]
     fn test_string() {
         let mut buf = Vec::new();
-        serialize_object(&mut buf, &Object::String("test string".to_string()), 0).unwrap();
+        serialize_object(&mut buf, &"test string".into(), 0).unwrap();
         let str = String::from_utf8(buf).unwrap();
         assert_eq!(str, "\"test string\"");
     }
@@ -144,7 +146,7 @@ mod tests {
     #[test]
     fn test_int() {
         let mut buf = Vec::new();
-        serialize_object(&mut buf, &Object::Int(1234567890), 0).unwrap();
+        serialize_object(&mut buf, &1234567890.into(), 0).unwrap();
         let str = String::from_utf8(buf).unwrap();
         assert_eq!(str, "1234567890");
     }
@@ -152,7 +154,7 @@ mod tests {
     #[test]
     fn test_bool_true() {
         let mut buf = Vec::new();
-        serialize_object(&mut buf, &Object::Bool(true), 0).unwrap();
+        serialize_object(&mut buf, &true.into(), 0).unwrap();
         let str = String::from_utf8(buf).unwrap();
         assert_eq!(str, "true");
     }
@@ -160,7 +162,7 @@ mod tests {
     #[test]
     fn test_bool_false() {
         let mut buf = Vec::new();
-        serialize_object(&mut buf, &Object::Bool(false), 0).unwrap();
+        serialize_object(&mut buf, &false.into(), 0).unwrap();
         let str = String::from_utf8(buf).unwrap();
         assert_eq!(str, "false");
     }
@@ -172,9 +174,9 @@ mod tests {
             &mut buf,
             &indexmap! {
                "foo".to_string() => Object::Null.into(),
-               "bar".to_string() => Object::Int(1234).into(),
+               "bar".to_string() => 1234.into(),
                "baz".to_string() => MapEntry {
-                   value: Object::String("my string".to_string()),
+                   value: "my string".into(),
                    flag: Some("flag1".to_string()),
                },
             },
@@ -195,12 +197,7 @@ mod tests {
     #[test]
     fn test_serialize_array() {
         let mut buf = Vec::new();
-        serialize_array(
-            &mut buf,
-            &vec![Object::Int(1234), Object::Int(5678), Object::Int(9012)],
-            0,
-        )
-        .unwrap();
+        serialize_array(&mut buf, &vec![1234.into(), 5678.into(), 9012.into()], 0).unwrap();
         let str = String::from_utf8(buf).unwrap();
         assert_eq!(str, "[ 1234, 5678, 9012 ]");
     }
@@ -211,14 +208,14 @@ mod tests {
         serialize_array(
             &mut buf,
             &vec![
-                Object::Map(indexmap! {
-                    "foo".to_string() => Object::Int(1).into(),
-                    "bar".to_string() => Object::Int(2).into(),
-                }),
-                Object::Map(indexmap! {
-                    "foo".to_string() => Object::Int(3).into(),
-                    "bar".to_string() => Object::Int(4).into(),
-                }),
+                map! {
+                    "foo" => 1,
+                    "bar" => 2,
+                },
+                map! {
+                    "foo" => 3,
+                    "bar" => 4,
+                },
             ],
             0,
         )
