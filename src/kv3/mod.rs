@@ -9,7 +9,7 @@ pub const FMT_GENERIC: Uuid = uuid!("7412167c-06e9-4698-aff2-e63eb59037e7");
 
 /// Automatic binary encoding selection. Chooses the best binary encoding at write time
 pub const ENC_BIN_AUTO: Uuid = uuid!("6eb109e6-6b85-4583-a312-703a6e04068c");
-/// Block-compressed binary encoding using Valve's custom LZ77-style block compression.</summary>
+/// Block-compressed binary encoding using Valve's custom LZ77-style block compression
 pub const ENC_BIN_BLK_COMP: Uuid = uuid!("15191a46-151c-1f1c-171b-151c11171f12");
 /// LZ4-compressed binary encoding
 pub const ENC_BIN_LZ4: Uuid = uuid!("6847248a-63a1-4f5c-a197-53806fd9b119");
