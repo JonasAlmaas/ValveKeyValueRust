@@ -3,10 +3,10 @@ use std::slice::Iter;
 
 use indexmap::IndexMap;
 
-use crate::kv3::kv3_text::tokenizer::{Token, TokenWrapper, tokenize};
+use crate::kv3::kv3_text::tokenizer::{Token, TokenSpan, tokenize};
 use crate::{Object, ParserError};
 
-fn consume_comments(it: &mut Peekable<Iter<TokenWrapper>>) {
+fn consume_comments(it: &mut Peekable<Iter<TokenSpan>>) {
     while let Some(t) = it.peek() {
         match &t.token {
             Token::Comment(_) => _ = it.next(),
@@ -22,7 +22,35 @@ fn is_keyword(id: &str) -> bool {
     }
 }
 
-fn parse_map(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserError> {
+fn parse_flag(it: &mut Peekable<Iter<TokenSpan>>) -> Result<Option<String>, ParserError> {
+    // Check for flags
+    if let Some(TokenSpan {
+        token: Token::Identifier(flag_name),
+        ..
+    }) = it.peek()
+        && !is_keyword(flag_name)
+    {
+        _ = it.next();
+        let t = it.next().ok_or(ParserError::EarlyEnd)?;
+        if matches!(
+            t,
+            TokenSpan {
+                token: Token::Colon,
+                ..
+            }
+        ) {
+            Ok(Some(flag_name.clone()))
+        } else {
+            Err(ParserError::UnexpectedToken(format!(
+                "Expected<:>  Actual<{t:?}>"
+            )))
+        }
+    } else {
+        Ok(None)
+    }
+}
+
+fn parse_map(it: &mut Peekable<Iter<TokenSpan>>) -> Result<Object, ParserError> {
     let mut result = IndexMap::new();
 
     consume_comments(it);
@@ -39,34 +67,8 @@ fn parse_map(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserErro
 
                 let t = it.next().ok_or(ParserError::EarlyEnd)?;
                 if matches!(t.token, Token::Equal) {
-                    let mut flag = None;
-
-                    // Check for flags
-                    if let Some(TokenWrapper {
-                        token: Token::Identifier(flag_id),
-                        ..
-                    }) = it.peek()
-                        && !is_keyword(flag_id)
-                    {
-                        _ = it.next();
-                        let t = it.next().ok_or(ParserError::EarlyEnd)?;
-                        if matches!(
-                            t,
-                            TokenWrapper {
-                                token: Token::Colon,
-                                ..
-                            }
-                        ) {
-                            flag = Some(flag_id.clone());
-                        } else {
-                            return Err(ParserError::UnexpectedToken(format!(
-                                "Expected<:>  Actual<{t:?}>"
-                            )));
-                        }
-                    }
-
+                    let flag = parse_flag(it)?;
                     let value = parse_obj(it)?;
-
                     result.insert(key.clone(), crate::MapEntry { value, flag });
                 } else {
                     return Err(ParserError::UnexpectedToken(format!(
@@ -88,7 +90,7 @@ fn parse_map(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserErro
     Err(ParserError::UnterminatedMap)
 }
 
-fn parse_array(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserError> {
+fn parse_array(it: &mut Peekable<Iter<TokenSpan>>) -> Result<Object, ParserError> {
     let mut result = Vec::new();
 
     while matches!(it.peek(), Some(_)) {
@@ -96,7 +98,7 @@ fn parse_array(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserEr
 
         if matches!(
             it.peek(),
-            Some(TokenWrapper {
+            Some(TokenSpan {
                 token: Token::RightSquare,
                 ..
             })
@@ -110,7 +112,7 @@ fn parse_array(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserEr
         consume_comments(it);
         if matches!(
             it.peek(),
-            Some(TokenWrapper {
+            Some(TokenSpan {
                 token: Token::Comma,
                 ..
             })
@@ -122,7 +124,7 @@ fn parse_array(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserEr
     Err(ParserError::UnterminatedArray)
 }
 
-fn parse_obj(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserError> {
+fn parse_obj(it: &mut Peekable<Iter<TokenSpan>>) -> Result<Object, ParserError> {
     consume_comments(it);
 
     let t = it.next().ok_or(ParserError::EarlyEnd)?;
@@ -133,19 +135,19 @@ fn parse_obj(it: &mut Peekable<Iter<TokenWrapper>>) -> Result<Object, ParserErro
         Token::Blob(v) => Ok(Object::Blob(v.clone())),
         Token::LeftCurly => parse_map(it),
         Token::LeftSquare => parse_array(it),
-        Token::Identifier(id) => {
-            if is_keyword(&id) {
-                match id.as_str() {
+        Token::Identifier(v) => {
+            if is_keyword(&v) {
+                match v.as_str() {
                     "null" => Ok(Object::Null),
                     "true" => Ok(Object::Bool(true)),
                     "false" => Ok(Object::Bool(false)),
                     _ => Err(ParserError::UnexpectedToken(format!(
-                        "Unknown keyword \"{id}\""
+                        "Unknown keyword \"{v}\""
                     ))),
                 }
             } else {
                 Err(ParserError::UnexpectedToken(format!(
-                    "Expected<keyword>  Actual<{id}>"
+                    "Expected<keyword>  Actual<{v}>"
                 )))
             }
         }
