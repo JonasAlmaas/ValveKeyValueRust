@@ -75,7 +75,7 @@ fn get_single_line_comment(it: &mut Peekable<Chars>) -> Result<Token, ParserErro
     Ok(Token::Comment(result.trim().to_string()))
 }
 
-fn get_multi_line_comment(it: &mut Peekable<Chars>) -> Result<Token, ParserError> {
+fn get_multiline_comment(it: &mut Peekable<Chars>) -> Result<Token, ParserError> {
     let mut result = String::new();
     let mut prev = ' ';
 
@@ -236,7 +236,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, ParserError> {
                 let c = it.next().ok_or(ParserError::UnterminatedComment)?;
                 match c {
                     '/' => tokens.push(get_single_line_comment(&mut it)?),
-                    '*' => tokens.push(get_multi_line_comment(&mut it)?),
+                    '*' => tokens.push(get_multiline_comment(&mut it)?),
                     _ => {
                         return Err(ParserError::UnexpectedSymbol(format!(
                             "Expected<'/' | '*'>  Actual<'{c}'>"
@@ -339,7 +339,7 @@ mod tests {
     }
 
     #[test]
-    fn multi_line_comment() -> Result<(), ParserError> {
+    fn multiline_comment() -> Result<(), ParserError> {
         let input = "foo /* bar \n\n baz */  baz";
         let expected = [
             Token::Identifier("foo".to_string()),
@@ -391,7 +391,7 @@ mod tests {
     }
 
     #[test]
-    fn multi_line_string() -> Result<(), ParserError> {
+    fn multiline_string() -> Result<(), ParserError> {
         let input = r#"
 {
 """
