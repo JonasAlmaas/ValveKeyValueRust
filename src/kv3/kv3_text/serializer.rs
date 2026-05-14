@@ -12,6 +12,21 @@ fn write_indent(out: &mut impl Write, indent: usize) -> Result<(), std::io::Erro
     Ok(())
 }
 
+fn escape_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
 fn is_multiline(obj: &Object) -> bool {
     match obj {
         Object::Null => false,
@@ -46,7 +61,7 @@ fn serialize_map(
             write_indent(out, indent)?;
 
             if is_complex_identifier(k) {
-                out.write_fmt(format_args!("\"{}\"", k))?;
+                out.write_fmt(format_args!("\"{}\"", escape_string(k)))?;
             } else {
                 out.write_fmt(format_args!("{}", k))?;
             }
@@ -158,7 +173,7 @@ pub fn serialize_object(
 ) -> Result<(), std::io::Error> {
     match obj {
         Object::Null => out.write_all(b"null"),
-        Object::String(v) => out.write_fmt(format_args!("\"{v}\"")),
+        Object::String(v) => out.write_fmt(format_args!("\"{}\"", escape_string(v))),
         Object::Int(v) => out.write_all(v.to_string().as_bytes()),
         Object::Float(v) => out.write_all(v.to_string().as_bytes()),
         Object::Bool(v) => out.write_all(v.to_string().as_bytes()),
@@ -189,6 +204,34 @@ mod tests {
         serialize_object(&mut buf, &"test string".into(), 0).unwrap();
         let str = String::from_utf8(buf).unwrap();
         assert_eq!(str, "\"test string\"");
+    }
+
+    #[test]
+    fn test_string_escape_quote() {
+        let mut buf = Vec::new();
+        serialize_object(&mut buf, &"say \"hello\"".into(), 0).unwrap();
+        assert_eq!(String::from_utf8(buf).unwrap(), r#""say \"hello\"""#);
+    }
+
+    #[test]
+    fn test_string_escape_backslash() {
+        let mut buf = Vec::new();
+        serialize_object(&mut buf, &"a\\b".into(), 0).unwrap();
+        assert_eq!(String::from_utf8(buf).unwrap(), r#""a\\b""#);
+    }
+
+    #[test]
+    fn test_string_escape_newline() {
+        let mut buf = Vec::new();
+        serialize_object(&mut buf, &"line1\nline2".into(), 0).unwrap();
+        assert_eq!(String::from_utf8(buf).unwrap(), "\"line1\\nline2\"");
+    }
+
+    #[test]
+    fn test_string_escape_tab() {
+        let mut buf = Vec::new();
+        serialize_object(&mut buf, &"a\tb".into(), 0).unwrap();
+        assert_eq!(String::from_utf8(buf).unwrap(), "\"a\\tb\"");
     }
 
     #[test]
