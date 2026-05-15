@@ -275,10 +275,30 @@ fn parse_number(it: &mut Peekable<Chars>, pos: &mut Position) -> Result<TokenSpa
     };
 
     let mut text = String::new();
+    let mut is_float = false;
+
+    if let Some(&ch) = it.peek() {
+        if matches!(ch, '0'..='9' | '+' | '-') {
+            text.push(ch);
+            it.next();
+            pos.column += 1;
+        }
+    } else {
+        unreachable!();
+    }
 
     while let Some(&ch) = it.peek() {
         match ch {
-            '0'..='9' | '+' | '-' | '.' => {
+            '0'..='9' | '.' => {
+                if ch == '.' {
+                    if is_float {
+                        return Err(ParserError::UnexpectedSymbol(
+                            "Float may only contain one '.'".into(),
+                        ));
+                    }
+
+                    is_float = true;
+                }
                 text.push(ch);
                 it.next();
                 pos.column += 1;
@@ -288,7 +308,7 @@ fn parse_number(it: &mut Peekable<Chars>, pos: &mut Position) -> Result<TokenSpa
     }
 
     Ok(TokenSpan {
-        token: if text.contains('.') {
+        token: if is_float {
             Token::Float(
                 text.parse::<f64>()
                     .map_err(|_| ParserError::UnexpectedSymbol("Expected float".to_string()))?,
