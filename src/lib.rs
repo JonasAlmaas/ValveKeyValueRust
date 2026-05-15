@@ -37,6 +37,9 @@ pub enum Format {
 
 #[derive(thiserror::Error, Debug)]
 pub enum ParserError {
+    #[error("Not implemented. {0}")]
+    NotImplemented(String),
+
     // Tokenizer
     #[error("Early end")]
     EarlyEnd,
@@ -68,7 +71,11 @@ impl Object {
     pub fn parse(input: &str, format: Option<Format>) -> Result<Object, ParserError> {
         let format = match format {
             Some(fmt) => fmt,
-            None => todo!("Automatic format detection is not supported yet"),
+            None => {
+                return Err(ParserError::NotImplemented(
+                    "Automatic format detection is not supported yet".into(),
+                ));
+            }
         };
 
         match format {
@@ -79,9 +86,9 @@ impl Object {
     pub fn serialize(
         &self,
         out: &mut impl Write,
-        serilization_format: Format,
+        serialization_format: Format,
     ) -> Result<(), std::io::Error> {
-        match serilization_format {
+        match serialization_format {
             Format::Kv3Text => {
                 /*if !matches!(self, KvObject::Map(_)) {
                 }*/
