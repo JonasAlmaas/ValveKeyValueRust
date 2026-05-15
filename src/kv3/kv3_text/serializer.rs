@@ -175,7 +175,14 @@ pub fn serialize_object(
         Object::Null => out.write_all(b"null"),
         Object::String(v) => out.write_fmt(format_args!("\"{}\"", escape_string(v))),
         Object::Int(v) => out.write_all(v.to_string().as_bytes()),
-        Object::Float(v) => out.write_all(v.to_string().as_bytes()),
+        Object::Float(v) => {
+            let s = v.to_string();
+            if s.contains('.') || s.contains('e') {
+                out.write_all(s.as_bytes())
+            } else {
+                out.write_fmt(format_args!("{v}.0"))
+            }
+        }
         Object::Bool(v) => out.write_all(v.to_string().as_bytes()),
         Object::Map(map) => serialize_map(out, map, indent),
         Object::Array(arr) => serialize_array(out, arr, indent),
