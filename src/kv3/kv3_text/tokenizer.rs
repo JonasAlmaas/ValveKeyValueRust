@@ -445,7 +445,7 @@ pub fn tokenize(input: &str) -> Result<Vec<TokenSpan>, ParserError> {
                 tokens.push(parse_string(&mut it, &mut pos)?);
             }
             '0'..='9' | '+' | '-' => tokens.push(parse_number(&mut it, &mut pos)?),
-            'a'..='z' | 'A'..='Z' => tokens.push(parse_identifier(&mut it, &mut pos)?),
+            'a'..='z' | 'A'..='Z' | '_' => tokens.push(parse_identifier(&mut it, &mut pos)?),
             ' ' | '\t' | '\r' => {
                 it.next();
                 pos.column += 1;
