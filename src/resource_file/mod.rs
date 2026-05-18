@@ -2,6 +2,8 @@
 
 use std::io::Read;
 
+use crate::binary_reader::{read_u16_le, read_u32_le};
+
 #[derive(thiserror::Error, Debug)]
 pub enum Error {
     #[error("Io error: {0}")]
@@ -117,24 +119,12 @@ pub struct ResourceFile {
     pub blocks: Vec<ResourceBlock>,
 }
 
-fn read_u16(rdr: &mut impl Read) -> std::io::Result<u16> {
-    let mut buf = [0u8; 2];
-    rdr.read_exact(&mut buf)?;
-    Ok(u16::from_le_bytes(buf))
-}
-
-fn read_u32(rdr: &mut impl Read) -> std::io::Result<u32> {
-    let mut buf = [0u8; 4];
-    rdr.read_exact(&mut buf)?;
-    Ok(u32::from_le_bytes(buf))
-}
-
 fn read_header(rdr: &mut impl Read) -> Result<ResourceFileHeader, Error> {
-    let file_size = read_u32(rdr)?;
-    let header_version = read_u16(rdr)?;
-    let version = read_u16(rdr)?;
-    let block_offset = read_u32(rdr)?;
-    let block_count = read_u32(rdr)?;
+    let file_size = read_u32_le(rdr)?;
+    let header_version = read_u16_le(rdr)?;
+    let version = read_u16_le(rdr)?;
+    let block_offset = read_u32_le(rdr)?;
+    let block_count = read_u32_le(rdr)?;
 
     // Currently always 12
     if header_version != 12 {
@@ -158,9 +148,9 @@ fn read_block_index_table_record(
     rdr: &mut impl Read,
     pos: &mut u32,
 ) -> Result<BlockIndexTableRecord, Error> {
-    let block_type = read_u32(rdr)?;
-    let offset = read_u32(rdr)?;
-    let size = read_u32(rdr)?;
+    let block_type = read_u32_le(rdr)?;
+    let offset = read_u32_le(rdr)?;
+    let size = read_u32_le(rdr)?;
 
     *pos += 12;
 

@@ -1,7 +1,8 @@
+pub mod binary_reader;
 pub mod kv3;
 pub mod resource_file;
 
-use std::io::Write;
+use std::io::{Read, Write};
 
 use indexmap::IndexMap;
 
@@ -34,12 +35,16 @@ impl From<Object> for MapEntry {
 #[derive(Debug, Clone, Copy)]
 pub enum Format {
     Kv3Text,
+    Kv3Binary,
 }
 
 #[derive(thiserror::Error, Debug)]
 pub enum ParserError {
     #[error("Not implemented. {0}")]
     NotImplemented(String),
+
+    #[error("Io error: {0}")]
+    IoError(#[from] std::io::Error),
 
     // Tokenizer
     #[error("Early end")]
@@ -66,10 +71,16 @@ pub enum ParserError {
     UnterminatedBlob,
     #[error("Duplicate key in map \"{0}\"")]
     DuplicateKey(String),
+
+    // Binary
+    #[error("Unknown magic\"{0:08X}\"")]
+    UnknownMagic(u32),
+    #[error("Unknown compression method\"{0:08X}\"")]
+    UnknownCompressionMethod(u32),
 }
 
 impl Object {
-    pub fn parse(input: &str, format: Option<Format>) -> Result<Self, ParserError> {
+    pub fn parse(rdr: &mut impl Read, format: Option<Format>) -> Result<Self, ParserError> {
         let format = match format {
             Some(fmt) => fmt,
             None => {
@@ -80,7 +91,12 @@ impl Object {
         };
 
         match format {
-            Format::Kv3Text => kv3::kv3_text::parser::parse(input),
+            Format::Kv3Text => {
+                let mut str = String::new();
+                rdr.read_to_string(&mut str)?;
+                kv3::kv3_text::parser::parse(&str)
+            }
+            Format::Kv3Binary => kv3::kv3_binary::parse(rdr),
         }
     }
 
@@ -112,6 +128,7 @@ impl Object {
 
                 Ok(())
             }
+            Format::Kv3Binary => todo!(),
         }
     }
 }

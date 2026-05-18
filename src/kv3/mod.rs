@@ -1,3 +1,4 @@
+pub mod kv3_binary;
 pub mod kv3_text;
 
 use std::fmt::Display;

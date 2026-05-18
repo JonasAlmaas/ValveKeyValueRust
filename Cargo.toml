@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 indexmap = "2.14.0"
+lz4 = "1.28.1"
 thiserror = "2.0.18"
 uuid = "1.23.1"
 
