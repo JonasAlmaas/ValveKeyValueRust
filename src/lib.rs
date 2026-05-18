@@ -1,4 +1,5 @@
 pub mod kv3;
+pub mod resource_file;
 
 use std::io::Write;
 
