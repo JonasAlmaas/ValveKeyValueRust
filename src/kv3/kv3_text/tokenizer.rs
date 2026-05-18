@@ -337,7 +337,7 @@ fn parse_identifier(
 
     while let Some(&ch) = it.peek() {
         match ch {
-            'a'..='z' | 'A'..='Z' | '0'..='9' | '_' => {
+            'a'..='z' | 'A'..='Z' | '0'..='9' | '_' | '.' => {
                 text.push(ch);
                 it.next();
                 pos.column += 1;
@@ -465,7 +465,7 @@ pub fn tokenize(input: &str) -> Result<Vec<TokenSpan>, ParserError> {
                 tokens.push(parse_string(&mut it, &mut pos)?);
             }
             '0'..='9' | '+' | '-' => tokens.push(parse_number(&mut it, &mut pos)?),
-            'a'..='z' | 'A'..='Z' | '_' => tokens.push(parse_identifier(&mut it, &mut pos)?),
+            'a'..='z' | 'A'..='Z' | '_' | '.' => tokens.push(parse_identifier(&mut it, &mut pos)?),
             ' ' | '\t' | '\r' => {
                 it.next();
                 pos.column += 1;
