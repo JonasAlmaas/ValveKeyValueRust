@@ -16,10 +16,7 @@ fn consume_comments(it: &mut Peekable<Iter<TokenSpan>>) {
 }
 
 fn is_keyword(id: &str) -> bool {
-    match id {
-        "null" | "true" | "false" => true,
-        _ => false,
-    }
+    matches!(id, "null" | "true" | "false")
 }
 
 fn parse_flag(it: &mut Peekable<Iter<TokenSpan>>) -> Result<Option<String>, ParserError> {
@@ -93,7 +90,7 @@ fn parse_map(it: &mut Peekable<Iter<TokenSpan>>) -> Result<Object, ParserError> 
 fn parse_array(it: &mut Peekable<Iter<TokenSpan>>) -> Result<Object, ParserError> {
     let mut result = Vec::new();
 
-    while matches!(it.peek(), Some(_)) {
+    while it.peek().is_some() {
         consume_comments(it);
 
         if matches!(
@@ -136,7 +133,7 @@ fn parse_obj(it: &mut Peekable<Iter<TokenSpan>>) -> Result<Object, ParserError> 
         Token::LeftCurly => parse_map(it),
         Token::LeftSquare => parse_array(it),
         Token::Identifier(v) => {
-            if is_keyword(&v) {
+            if is_keyword(v) {
                 match v.as_str() {
                     "null" => Ok(Object::Null),
                     "true" => Ok(Object::Bool(true)),

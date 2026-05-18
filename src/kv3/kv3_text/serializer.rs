@@ -35,7 +35,9 @@ fn is_multiline(obj: &Object) -> bool {
         Object::Float(_) => false,
         Object::Bool(_) => false,
         Object::Map(_) => true,
-        Object::Array(arr) => arr.len() > 0 && matches!(arr[0], Object::Array(_) | Object::Map(_)),
+        Object::Array(arr) => {
+            !arr.is_empty() && matches!(arr[0], Object::Array(_) | Object::Map(_))
+        }
         Object::Blob(_) => true,
     }
 }
@@ -92,10 +94,10 @@ fn serialize_map(
 
 fn serialize_array(
     out: &mut impl Write,
-    arr: &Vec<Object>,
+    arr: &[Object],
     indent: usize,
 ) -> Result<(), std::io::Error> {
-    let multiline = arr.len() > 0 && matches!(arr[0], Object::Array(_) | Object::Map(_));
+    let multiline = !arr.is_empty() && matches!(arr[0], Object::Array(_) | Object::Map(_));
 
     out.write_all(b"[")?;
 
@@ -136,11 +138,7 @@ fn serialize_array(
     Ok(())
 }
 
-fn serialize_blob(
-    out: &mut impl Write,
-    blob: &Vec<u8>,
-    indent: usize,
-) -> Result<(), std::io::Error> {
+fn serialize_blob(out: &mut impl Write, blob: &[u8], indent: usize) -> Result<(), std::io::Error> {
     out.write_all(b"#[")?;
     out.write_all(NEW_LINE)?;
 

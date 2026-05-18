@@ -79,7 +79,7 @@ fn parse_xml_comment(
     text.push_str("<!--");
     pos.column += 4;
 
-    while let Some(ch) = it.next() {
+    for ch in it.by_ref() {
         text.push(ch);
 
         if ch == '\n' {
@@ -113,7 +113,7 @@ fn parse_single_line_comment(
     let mut text = String::from("//");
     pos.column += 2;
 
-    while let Some(ch) = it.next() {
+    for ch in it.by_ref() {
         match ch {
             '\n' => {
                 pos.line += 1;
@@ -146,7 +146,7 @@ fn parse_multiline_comment(
     let mut text = String::from("/*");
     pos.column += 2;
 
-    while let Some(ch) = it.next() {
+    for ch in it.by_ref() {
         if ch == '\n' {
             pos.line += 1;
             pos.column = 1;
@@ -187,7 +187,7 @@ fn get_multiline_string(
     pos.line += 1;
     pos.column = 1;
 
-    while let Some(ch) = it.next() {
+    for ch in it.by_ref() {
         text.push(ch);
 
         if ch == '\n' {
@@ -380,7 +380,7 @@ fn parse_blob(it: &mut Peekable<Chars>, pos: &mut Position) -> Result<TokenSpan,
                 let mut hex_pair = String::with_capacity(2);
                 hex_pair.push(ch);
                 if let Some(ch) = it.next() {
-                    if matches!(ch, '0'..='9' | 'a'..='f' | 'A'..='F') {
+                    if ch.is_ascii_hexdigit() {
                         text.push(ch);
                         pos.column += 1;
 

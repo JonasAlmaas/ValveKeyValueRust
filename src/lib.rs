@@ -15,7 +15,7 @@ pub enum Object {
     Float(f64),
     Bool(bool),
     Map(IndexMap<String, MapEntry>),
-    Array(Vec<Object>),
+    Array(Vec<Self>),
     Blob(Vec<u8>),
 }
 
@@ -69,7 +69,7 @@ pub enum ParserError {
 }
 
 impl Object {
-    pub fn parse(input: &str, format: Option<Format>) -> Result<Object, ParserError> {
+    pub fn parse(input: &str, format: Option<Format>) -> Result<Self, ParserError> {
         let format = match format {
             Some(fmt) => fmt,
             None => {

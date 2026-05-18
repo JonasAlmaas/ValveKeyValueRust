@@ -75,6 +75,7 @@ pub enum BlockType {
 }
 
 #[derive(Debug, Clone)]
+#[allow(unused)]
 struct ResourceFileHeader {
     /// Total size of the resource data in bytes
     file_size: u32,
@@ -89,6 +90,7 @@ struct ResourceFileHeader {
 }
 
 #[derive(Debug, Clone)]
+#[allow(unused)]
 struct BlockIndexTableRecord {
     block_type: u32,
     /// Relative offset to the current file position when reading this field
@@ -116,35 +118,29 @@ pub struct ResourceFile {
 }
 
 fn read_header(rdr: &mut impl Read) -> Result<ResourceFileHeader, Error> {
-    let file_size: u32;
-    let header_version: u16;
-    let version: u16;
-    let block_offset: u32;
-    let block_count: u32;
-
     let mut arr2 = [0u8; 2];
     let mut arr4 = [0u8; 4];
 
     rdr.read_exact(&mut arr4)?; // File size
-    file_size = u32::from_le_bytes(arr4);
+    let file_size = u32::from_le_bytes(arr4);
 
     rdr.read_exact(&mut arr2)?; // Header version (currently always 12)
-    header_version = u16::from_le_bytes(arr2);
+    let header_version = u16::from_le_bytes(arr2);
     if header_version != 12 {
         return Err(Error::InvalidHeaderVersion(header_version));
     }
 
     rdr.read_exact(&mut arr2)?; // Version
-    version = u16::from_le_bytes(arr2);
+    let version = u16::from_le_bytes(arr2);
 
     rdr.read_exact(&mut arr4)?; // Block offset
-    block_offset = u32::from_le_bytes(arr4);
+    let block_offset = u32::from_le_bytes(arr4);
     if block_offset < 8 {
         return Err(Error::InvalidOffset);
     }
 
     rdr.read_exact(&mut arr4)?; // Block count
-    block_count = u32::from_le_bytes(arr4);
+    let block_count = u32::from_le_bytes(arr4);
 
     Ok(ResourceFileHeader {
         file_size,
@@ -159,20 +155,16 @@ fn read_block_index_table_record(
     rdr: &mut impl Read,
     pos: &mut u32,
 ) -> Result<BlockIndexTableRecord, Error> {
-    let block_type: u32;
-    let offset: u32;
-    let size: u32;
-
     let mut arr4 = [0u8; 4];
 
     rdr.read_exact(&mut arr4)?; // Block type
-    block_type = u32::from_le_bytes(arr4);
+    let block_type = u32::from_le_bytes(arr4);
 
     rdr.read_exact(&mut arr4)?; // Offset
-    offset = u32::from_le_bytes(arr4);
+    let offset = u32::from_le_bytes(arr4);
 
     rdr.read_exact(&mut arr4)?; // Size
-    size = u32::from_le_bytes(arr4);
+    let size = u32::from_le_bytes(arr4);
 
     *pos += 12;
 
