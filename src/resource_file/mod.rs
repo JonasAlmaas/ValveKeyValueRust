@@ -117,30 +117,33 @@ pub struct ResourceFile {
     pub blocks: Vec<ResourceBlock>,
 }
 
+fn read_u16(rdr: &mut impl Read) -> std::io::Result<u16> {
+    let mut buf = [0u8; 2];
+    rdr.read_exact(&mut buf)?;
+    Ok(u16::from_le_bytes(buf))
+}
+
+fn read_u32(rdr: &mut impl Read) -> std::io::Result<u32> {
+    let mut buf = [0u8; 4];
+    rdr.read_exact(&mut buf)?;
+    Ok(u32::from_le_bytes(buf))
+}
+
 fn read_header(rdr: &mut impl Read) -> Result<ResourceFileHeader, Error> {
-    let mut arr2 = [0u8; 2];
-    let mut arr4 = [0u8; 4];
+    let file_size = read_u32(rdr)?;
+    let header_version = read_u16(rdr)?;
+    let version = read_u16(rdr)?;
+    let block_offset = read_u32(rdr)?;
+    let block_count = read_u32(rdr)?;
 
-    rdr.read_exact(&mut arr4)?; // File size
-    let file_size = u32::from_le_bytes(arr4);
-
-    rdr.read_exact(&mut arr2)?; // Header version (currently always 12)
-    let header_version = u16::from_le_bytes(arr2);
+    // Currently always 12
     if header_version != 12 {
         return Err(Error::InvalidHeaderVersion(header_version));
     }
 
-    rdr.read_exact(&mut arr2)?; // Version
-    let version = u16::from_le_bytes(arr2);
-
-    rdr.read_exact(&mut arr4)?; // Block offset
-    let block_offset = u32::from_le_bytes(arr4);
     if block_offset < 8 {
         return Err(Error::InvalidOffset);
     }
-
-    rdr.read_exact(&mut arr4)?; // Block count
-    let block_count = u32::from_le_bytes(arr4);
 
     Ok(ResourceFileHeader {
         file_size,
@@ -155,16 +158,9 @@ fn read_block_index_table_record(
     rdr: &mut impl Read,
     pos: &mut u32,
 ) -> Result<BlockIndexTableRecord, Error> {
-    let mut arr4 = [0u8; 4];
-
-    rdr.read_exact(&mut arr4)?; // Block type
-    let block_type = u32::from_le_bytes(arr4);
-
-    rdr.read_exact(&mut arr4)?; // Offset
-    let offset = u32::from_le_bytes(arr4);
-
-    rdr.read_exact(&mut arr4)?; // Size
-    let size = u32::from_le_bytes(arr4);
+    let block_type = read_u32(rdr)?;
+    let offset = read_u32(rdr)?;
+    let size = read_u32(rdr)?;
 
     *pos += 12;
 
@@ -200,10 +196,11 @@ pub fn read(rdr: &mut impl Read) -> Result<ResourceFile, Error> {
     let header = read_header(rdr)?;
     pos += 0x10;
 
+    std::io::copy(
+        &mut rdr.by_ref().take((header.block_offset - 8).into()),
+        &mut std::io::sink(),
+    )?;
     pos += header.block_offset - 8;
-    for _ in 0..(header.block_offset - 8) {
-        rdr.read_exact(&mut [0u8; 1])?;
-    }
 
     let index_table = read_block_index_table(rdr, &header, &mut pos)?;
 
@@ -214,13 +211,12 @@ pub fn read(rdr: &mut impl Read) -> Result<ResourceFile, Error> {
             return Err(Error::OutOfOrderBlocks);
         }
 
-        while pos != record.pos {
-            rdr.read_exact(&mut [0u8; 1])?;
-            pos += 1;
-        }
+        let offset = record.pos - pos;
+        std::io::copy(&mut rdr.by_ref().take(offset.into()), &mut std::io::sink())?;
+        pos += offset;
 
-        let mut data = vec![0u8; record.size as usize];
-        rdr.read_exact(&mut data)?;
+        let mut data = Vec::with_capacity(record.size as usize);
+        std::io::copy(&mut rdr.by_ref().take(record.size.into()), &mut data)?;
 
         blocks.push(ResourceBlock {
             block_type: record.block_type,
